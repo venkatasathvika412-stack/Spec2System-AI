@@ -38,7 +38,7 @@ function Generator() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idea })
+          body: JSON.stringify({ idea: idea.trim() })
         }
       );
 
@@ -54,7 +54,7 @@ function Generator() {
         id: Date.now(),
         name: data.project_name || "Untitled Project",
         category: data.detected_category || "General",
-        idea,
+        idea: idea.trim(),
         date: new Date().toLocaleString(),
         blueprint: data
       };
@@ -82,37 +82,64 @@ function Generator() {
     saveHistory(history.filter((project) => project.id !== id));
   };
 
+  const isFilled = (value) => {
+    if (Array.isArray(value)) return value.length > 0;
+    if (value && typeof value === "object") {
+      return Object.keys(value).length > 0;
+    }
+    return Boolean(value);
+  };
+
+  const renderValue = (value) => {
+    if (value === null || value === undefined) return "Not specified";
+
+    if (Array.isArray(value)) {
+      return value.map((item, index) => (
+        <div key={index} className="nested-value">
+          {renderValue(item)}
+        </div>
+      ));
+    }
+
+    if (typeof value === "object") {
+      return (
+        <div className="nested-object">
+          {Object.entries(value).map(([key, item]) => (
+            <div className="nested-detail" key={key}>
+              <strong>{key.replaceAll("_", " ")}:</strong>
+              <span>{renderValue(item)}</span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    return String(value);
+  };
+
   const renderList = (items) => {
     if (!Array.isArray(items) || items.length === 0) {
       return <p>No information available.</p>;
     }
 
     return (
-      <ul>
+      <ul className="blueprint-list">
         {items.map((item, index) => (
-          <li key={index}>
-            {typeof item === "object" && item !== null
-              ? Object.entries(item)
-                  .map(([key, value]) =>
-                    `${key.replaceAll("_", " ")}: ${
-                      Array.isArray(value) ? value.join(", ") : value
-                    }`
-                  )
-                  .join(" | ")
-              : item}
-          </li>
+          <li key={index}>{renderValue(item)}</li>
         ))}
       </ul>
     );
   };
 
   const renderDatabase = (schema) => {
-    if (!schema) return <p>No database schema available.</p>;
+    if (!isFilled(schema)) {
+      return <p>No database schema available.</p>;
+    }
 
     const tables = Array.isArray(schema)
       ? schema
       : Object.entries(schema).map(([name, value]) => ({
-          table: name,
+          name,
           fields: value
         }));
 
@@ -120,7 +147,10 @@ function Generator() {
       <div className="schema-grid">
         {tables.map((table, index) => {
           const name =
-            table.table || table.table_name || table.name || `Table ${index + 1}`;
+            table.table ||
+            table.table_name ||
+            table.name ||
+            `Table ${index + 1}`;
 
           const fields = table.fields || table.columns || [];
 
@@ -130,6 +160,8 @@ function Generator() {
                 <span className="schema-table-icon">▦</span>
                 <h3>{name}</h3>
               </div>
+
+              {table.description && <p>{table.description}</p>}
 
               {Array.isArray(fields) ? (
                 <div className="schema-fields">
@@ -144,16 +176,23 @@ function Generator() {
                         ? field.type || field.data_type || "Field"
                         : "Field";
 
+                    const keyType =
+                      typeof field === "object" && field !== null
+                        ? field.key
+                        : "";
+
                     return (
                       <div className="schema-field" key={fieldIndex}>
                         <span>{fieldName}</span>
-                        <small>{fieldType}</small>
+                        <small>
+                          {fieldType} {keyType ? `• ${keyType}` : ""}
+                        </small>
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <p>{String(fields)}</p>
+                <p>{renderValue(fields)}</p>
               )}
             </div>
           );
@@ -181,7 +220,11 @@ function Generator() {
 
           const method = api.method || api.http_method || "API";
           const endpoint =
-            api.endpoint || api.path || api.url || api.route || `Endpoint ${index + 1}`;
+            api.endpoint ||
+            api.path ||
+            api.url ||
+            api.route ||
+            `Endpoint ${index + 1}`;
 
           return (
             <div className="api-item" key={index}>
@@ -192,7 +235,9 @@ function Generator() {
                 <strong>{endpoint}</strong>
               </div>
 
-              {api.description && <p>{api.description}</p>}
+              {(api.description || api.purpose) && (
+                <p>{api.description || api.purpose}</p>
+              )}
 
               {Object.entries(api)
                 .filter(([key]) =>
@@ -203,17 +248,14 @@ function Generator() {
                     "path",
                     "url",
                     "route",
-                    "description"
+                    "description",
+                    "purpose"
                   ].includes(key)
                 )
                 .map(([key, value]) => (
                   <div className="api-detail" key={key}>
                     <strong>{key.replaceAll("_", " ")}</strong>
-                    <span>
-                      {typeof value === "object"
-                        ? JSON.stringify(value)
-                        : String(value)}
-                    </span>
+                    <span>{renderValue(value)}</span>
                   </div>
                 ))}
             </div>
@@ -223,18 +265,182 @@ function Generator() {
     );
   };
 
-  const renderTechnology = (stack) => (
-    <div className="technology-grid">
-      {Object.entries(stack || {}).map(([key, value]) => (
-        <div className="technology-item" key={key}>
-          <span>{key.replaceAll("_", " ")}</span>
-          <strong>
-            {typeof value === "object" ? JSON.stringify(value) : String(value)}
-          </strong>
+  const renderTechnology = (stack) => {
+    if (!isFilled(stack)) {
+      return <p>No technology stack available.</p>;
+    }
+
+    return (
+      <div className="technology-grid">
+        {Object.entries(stack).map(([key, value]) => (
+          <div className="technology-item" key={key}>
+            <span>{key.replaceAll("_", " ")}</span>
+            <strong>{renderValue(value)}</strong>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderArchitecture = (architecture) => {
+    if (!isFilled(architecture)) {
+      return <p>No system architecture available.</p>;
+    }
+
+    if (Array.isArray(architecture)) {
+      return (
+        <div className="architecture-grid">
+          {architecture.map((layer, index) => (
+            <div className="result-card" key={index}>
+              <h3>{layer.layer || `Layer ${index + 1}`}</h3>
+              <p>{layer.description || renderValue(layer)}</p>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
-  );
+      );
+    }
+
+    return renderValue(architecture);
+  };
+
+  const renderRoadmap = () => {
+    const roadmap =
+      blueprint.roadmap || blueprint.development_roadmap;
+
+    if (!Array.isArray(roadmap) || roadmap.length === 0) {
+      return <p>No development roadmap available.</p>;
+    }
+
+    return (
+      <div className="roadmap-list">
+        {roadmap.map((phase, index) => {
+          const tasks = phase.tasks || phase.activities || [];
+
+          return (
+            <div className="roadmap-phase" key={index}>
+              <div className="roadmap-phase-number">{index + 1}</div>
+
+              <div className="roadmap-phase-content">
+                <h3>
+                  {phase.phase || phase.title || `Phase ${index + 1}`}
+                </h3>
+
+                {phase.description && <p>{phase.description}</p>}
+
+                {Array.isArray(tasks) && tasks.length > 0 ? (
+                  <ul>
+                    {tasks.map((task, taskIndex) => (
+                      <li key={taskIndex}>{renderValue(task)}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No tasks specified for this phase.</p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const getCompleteness = () => {
+    const sections = [
+      {
+        name: "Project Overview",
+        present: isFilled(blueprint.project_name) &&
+          isFilled(blueprint.original_idea)
+      },
+      {
+        name: "Functional Requirements",
+        present: isFilled(blueprint.functional_requirements)
+      },
+      {
+        name: "Non-Functional Requirements",
+        present: isFilled(blueprint.non_functional_requirements)
+      },
+      {
+        name: "Technology Stack",
+        present: isFilled(blueprint.technology_stack)
+      },
+      {
+        name: "Database Schema",
+        present: isFilled(blueprint.database_schema)
+      },
+      {
+        name: "API Specifications",
+        present: isFilled(blueprint.api_specifications)
+      },
+      {
+        name: "System Architecture",
+        present: isFilled(blueprint.architecture)
+      },
+      {
+        name: "Development Roadmap",
+        present: isFilled(
+          blueprint.roadmap || blueprint.development_roadmap
+        )
+      }
+    ];
+
+    const completed = sections.filter((section) => section.present).length;
+
+    return {
+      sections,
+      completed,
+      total: sections.length,
+      percentage: Math.round((completed / sections.length) * 100)
+    };
+  };
+
+  const renderCompleteness = () => {
+    const result = getCompleteness();
+
+    return (
+      <div className="completeness-container">
+        <div className="completeness-summary">
+          <div>
+            <h3>Blueprint Completion</h3>
+            <p>
+              {result.completed} out of {result.total} required sections populated
+            </p>
+          </div>
+
+          <div className="completeness-percentage">
+            {result.percentage}%
+          </div>
+        </div>
+
+        <div className="completeness-progress">
+          <div
+            className="completeness-progress-fill"
+            style={{ width: `${result.percentage}%` }}
+          />
+        </div>
+
+        <div className="completeness-grid">
+          {result.sections.map((section, index) => (
+            <div className="completeness-item" key={index}>
+              <span className={section.present ? "complete-icon" : "missing-icon"}>
+                {section.present ? "✓" : "!"}
+              </span>
+
+              <span>{section.name}</span>
+
+              <strong className={section.present ? "complete-text" : "missing-text"}>
+                {section.present ? "Complete" : "Missing"}
+              </strong>
+            </div>
+          ))}
+        </div>
+
+        <p className="completeness-note">
+          This score checks whether required sections contain information.
+          It does not guarantee technical accuracy or implementation readiness.
+        </p>
+      </div>
+    );
+  };
 
   const renderBlueprint = () => {
     if (!blueprint) return null;
@@ -246,8 +452,9 @@ function Generator() {
           <h1>{blueprint.project_name}</h1>
           <h2>{blueprint.detected_category} Application</h2>
           <p>{blueprint.original_idea}</p>
+
           <button
-            className="download-pdf-button"
+            className="download-pdf-button no-print"
             onClick={() => window.print()}
           >
             Download Blueprint as PDF
@@ -281,33 +488,17 @@ function Generator() {
 
         <div className="result-card">
           <h2>06. System Architecture</h2>
-          {typeof blueprint.architecture === "object"
-            ? renderList(
-                Array.isArray(blueprint.architecture)
-                  ? blueprint.architecture
-                  : Object.entries(blueprint.architecture || {}).map(
-                      ([key, value]) => `${key}: ${value}`
-                    )
-              )
-            : <p>{blueprint.architecture}</p>}
+          {renderArchitecture(blueprint.architecture)}
         </div>
 
         <div className="result-card">
           <h2>07. Development Roadmap</h2>
-          {renderList(blueprint.roadmap)}
+          {renderRoadmap()}
         </div>
 
         <div className="result-card validation-card">
           <h2>08. Blueprint Completeness</h2>
-          <p>
-            {blueprint.functional_requirements &&
-            blueprint.non_functional_requirements &&
-            blueprint.database_schema &&
-            blueprint.api_specifications
-              ? "Required blueprint sections are present."
-              : "Some blueprint sections may be incomplete."}
-          </p>
-          <p>Basic completeness check only.</p>
+          {renderCompleteness()}
         </div>
       </section>
     );
@@ -326,10 +517,12 @@ function Generator() {
           <span className="stat-icon">📁</span>
           <div><h2>{history.length}</h2><p>Total Projects</p></div>
         </div>
+
         <div className="stat-card">
           <span className="stat-icon">📋</span>
           <div><h2>{history.length}</h2><p>Blueprints Created</p></div>
         </div>
+
         <div className="stat-card">
           <span className="stat-icon">⚙️</span>
           <div><h2>8</h2><p>Blueprint Sections</p></div>
@@ -342,6 +535,7 @@ function Generator() {
           <h2>What do you want to build?</h2>
           <p>Generate requirements, database design, APIs, architecture and a roadmap.</p>
         </div>
+
         <button onClick={() => setActivePage("generate")}>
           + Create Blueprint
         </button>
@@ -353,6 +547,7 @@ function Generator() {
             <h2>Recent Projects</h2>
             <p>Your recently generated blueprints.</p>
           </div>
+
           <button onClick={() => setActivePage("projects")}>View All</button>
         </div>
 
@@ -368,6 +563,7 @@ function Generator() {
               <p>{project.category}</p>
               <span>{project.date}</span>
             </div>
+
             <button className="history-open" onClick={() => openProject(project)}>
               Open
             </button>
@@ -387,6 +583,7 @@ function Generator() {
 
       <div className="idea-card">
         <label htmlFor="software-idea">Describe Your Software Idea</label>
+
         <textarea
           id="software-idea"
           value={idea}
@@ -394,12 +591,15 @@ function Generator() {
           placeholder="Describe the application you want to build..."
           rows={7}
         />
+
         <div className="idea-footer">
           <span>{idea.length} characters</span>
+
           <button onClick={handleGenerate} disabled={loading}>
             {loading ? "Generating..." : "Generate Blueprint →"}
           </button>
         </div>
+
         {error && <p className="generator-error">{error}</p>}
       </div>
 
@@ -428,10 +628,12 @@ function Generator() {
               <h3>{project.name}</h3>
               <p>{project.idea}</p>
               <span className="project-date">{project.date}</span>
+
               <div className="project-actions">
                 <button className="history-open" onClick={() => openProject(project)}>
                   Open Blueprint
                 </button>
+
                 <button className="history-delete" onClick={() => deleteProject(project.id)}>
                   Delete
                 </button>
@@ -455,18 +657,21 @@ function Generator() {
         </div>
 
         <p className="sidebar-label">MENU</p>
+
         <button
           className={activePage === "overview" ? "active" : ""}
           onClick={() => setActivePage("overview")}
         >
           ▦ Overview
         </button>
+
         <button
           className={activePage === "generate" ? "active" : ""}
           onClick={() => setActivePage("generate")}
         >
           ✦ Generate Blueprint
         </button>
+
         <button
           className={activePage === "projects" ? "active" : ""}
           onClick={() => setActivePage("projects")}
@@ -486,8 +691,13 @@ function Generator() {
       <div className="dashboard-main">
         <header className="dashboard-topbar no-print">
           <div>
-            Workspace <strong>/ {activePage === "overview" ? "Overview" : activePage === "generate" ? "Generate Blueprint" : "My Projects"}</strong>
+            Workspace <strong>/ {activePage === "overview"
+              ? "Overview"
+              : activePage === "generate"
+                ? "Generate Blueprint"
+                : "My Projects"}</strong>
           </div>
+
           <div className="topbar-status">
             <span className="status-dot"></span>
             Prototype Workspace

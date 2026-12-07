@@ -1,9 +1,14 @@
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+import re
 
-app = FastAPI(title="Spec2System AI")
+app = FastAPI(
+    title="Spec2System AI",
+    description="Universal Software Blueprint Generator",
+    version="2.1.0"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,487 +22,393 @@ app.add_middleware(
 )
 
 
-class IdeaRequest(BaseModel):
-    idea: str
+class BlueprintRequest(BaseModel):
+    idea: str = Field(min_length=10, max_length=5000)
 
 
-PROJECT_TEMPLATES = {
-    "shopping": {
-        "project_name": "E-Commerce Management System",
-        "functional_requirements": [
-            "User registration and login",
-            "User profile management",
-            "Product browsing and search",
-            "Shopping cart management",
-            "Online payment processing",
-            "Order tracking and order history",
-            "Admin product and inventory management"
-        ],
-        "non_functional_requirements": [
-            "Secure payment processing",
-            "Responsive user interface",
-            "Fast product search",
-            "Scalable architecture",
-            "Reliable data storage"
-        ],
-        "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API",
-            "payments": "Payment Gateway"
-        },
-        "database_schema": [
-            {"table": "users", "fields": ["id", "name", "email", "password"]},
-            {"table": "products", "fields": ["id", "name", "price", "stock"]},
-            {"table": "cart_items", "fields": ["id", "user_id", "product_id", "quantity"]},
-            {"table": "orders", "fields": ["id", "user_id", "total", "status"]},
-            {"table": "payments", "fields": ["id", "order_id", "amount", "payment_status"]}
-        ],
-        "api_specifications": [
-            {"method": "POST", "endpoint": "/api/register", "purpose": "Register a user"},
-            {"method": "GET", "endpoint": "/api/products", "purpose": "View products"},
-            {"method": "POST", "endpoint": "/api/cart", "purpose": "Add an item to cart"},
-            {"method": "POST", "endpoint": "/api/orders", "purpose": "Place an order"},
-            {"method": "GET", "endpoint": "/api/orders/{id}", "purpose": "Track an order"}
-        ],
-        "architecture": [
-            "React frontend handles user interactions",
-            "FastAPI backend processes business logic",
-            "PostgreSQL stores users, products and orders",
-            "Payment gateway handles transactions"
-        ],
-        "development_roadmap": [
-            "Phase 1: Design the user interface",
-            "Phase 2: Develop backend APIs",
-            "Phase 3: Create database tables",
-            "Phase 4: Integrate cart and payment features",
-            "Phase 5: Test and deploy the application"
-        ]
-    },
-
-    "learning": {
-        "project_name": "Online Learning Management System",
-        "functional_requirements": [
-            "Student and instructor registration",
-            "User profile management",
-            "Course creation and management",
-            "Online lessons and learning materials",
-            "Student enrolment in courses",
-            "Online tests and assessments",
-            "Student progress tracking",
-            "Results and performance reports"
-        ],
-        "non_functional_requirements": [
-            "Secure user authentication",
-            "Responsive learning interface",
-            "Reliable course content delivery",
-            "Scalable database",
-            "Good application performance"
-        ],
-        "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API",
-            "content": "Cloud File Storage"
-        },
-        "database_schema": [
-            {"table": "students", "fields": ["id", "name", "email", "password"]},
-            {"table": "instructors", "fields": ["id", "name", "email"]},
-            {"table": "courses", "fields": ["id", "title", "description", "instructor_id"]},
-            {"table": "lessons", "fields": ["id", "course_id", "title", "content"]},
-            {"table": "enrolments", "fields": ["id", "student_id", "course_id"]},
-            {"table": "results", "fields": ["id", "student_id", "assessment_id", "score"]}
-        ],
-        "api_specifications": [
-            {"method": "POST", "endpoint": "/api/register", "purpose": "Register a student"},
-            {"method": "GET", "endpoint": "/api/courses", "purpose": "View available courses"},
-            {"method": "POST", "endpoint": "/api/enrolments", "purpose": "Enrol in a course"},
-            {"method": "GET", "endpoint": "/api/lessons/{id}", "purpose": "Access a lesson"},
-            {"method": "GET", "endpoint": "/api/results", "purpose": "View assessment results"}
-        ],
-        "architecture": [
-            "React frontend provides the learning interface",
-            "FastAPI manages courses, users and assessments",
-            "PostgreSQL stores learning data",
-            "File storage holds learning materials"
-        ],
-        "development_roadmap": [
-            "Phase 1: Design student and instructor dashboards",
-            "Phase 2: Implement registration and login",
-            "Phase 3: Build course and lesson management",
-            "Phase 4: Add assessments and progress tracking",
-            "Phase 5: Test and deploy the platform"
-        ]
-    },
-
-    "hospital": {
-        "project_name": "Hospital Management System",
-        "functional_requirements": [
-            "Patient registration and profiles",
-            "Doctor profile management",
-            "Appointment booking",
-            "Appointment scheduling",
-            "Patient medical records",
-            "Prescription management",
-            "Billing and payment records",
-            "Admin dashboard"
-        ],
-        "non_functional_requirements": [
-            "Protection of patient information",
-            "Role-based access control",
-            "Reliable data storage",
-            "Responsive interface",
-            "System availability"
-        ],
-        "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API",
-            "authentication": "Secure Role-Based Authentication"
-        },
-        "database_schema": [
-            {"table": "patients", "fields": ["id", "name", "age", "contact"]},
-            {"table": "doctors", "fields": ["id", "name", "specialization"]},
-            {"table": "appointments", "fields": ["id", "patient_id", "doctor_id", "date", "status"]},
-            {"table": "medical_records", "fields": ["id", "patient_id", "record_details"]},
-            {"table": "prescriptions", "fields": ["id", "patient_id", "doctor_id", "medicines"]},
-            {"table": "bills", "fields": ["id", "patient_id", "amount", "status"]}
-        ],
-        "api_specifications": [
-            {"method": "POST", "endpoint": "/api/patients", "purpose": "Register a patient"},
-            {"method": "GET", "endpoint": "/api/doctors", "purpose": "View doctors"},
-            {"method": "POST", "endpoint": "/api/appointments", "purpose": "Book an appointment"},
-            {"method": "GET", "endpoint": "/api/medical-records/{id}", "purpose": "View patient records"},
-            {"method": "POST", "endpoint": "/api/bills", "purpose": "Create a bill"}
-        ],
-        "architecture": [
-            "React provides patient, doctor and admin interfaces",
-            "FastAPI handles hospital operations",
-            "PostgreSQL stores hospital records",
-            "Role-based access controls data access"
-        ],
-        "development_roadmap": [
-            "Phase 1: Design dashboards",
-            "Phase 2: Implement patient and doctor management",
-            "Phase 3: Develop appointment booking",
-            "Phase 4: Add medical records and billing",
-            "Phase 5: Test security and application workflows"
-        ]
-    },
-
-    "job": {
-        "project_name": "Job Portal and Recruitment System",
-        "functional_requirements": [
-            "Job seeker registration and login",
-            "Recruiter registration",
-            "Job posting and management",
-            "Job search and filtering",
-            "Resume upload",
-            "Job application submission",
-            "Application status tracking",
-            "Recruiter dashboard"
-        ],
-        "non_functional_requirements": [
-            "Secure user information",
-            "Fast job search",
-            "Responsive interface",
-            "Scalable architecture",
-            "Reliable file storage"
-        ],
-        "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API",
-            "file_storage": "Cloud File Storage"
-        },
-        "database_schema": [
-            {"table": "users", "fields": ["id", "name", "email", "role"]},
-            {"table": "recruiters", "fields": ["id", "company_name", "user_id"]},
-            {"table": "jobs", "fields": ["id", "title", "description", "company_id", "location"]},
-            {"table": "resumes", "fields": ["id", "user_id", "file_url"]},
-            {"table": "applications", "fields": ["id", "job_id", "user_id", "status"]}
-        ],
-        "api_specifications": [
-            {"method": "POST", "endpoint": "/api/register", "purpose": "Register a user"},
-            {"method": "POST", "endpoint": "/api/jobs", "purpose": "Create a job posting"},
-            {"method": "GET", "endpoint": "/api/jobs", "purpose": "Search available jobs"},
-            {"method": "POST", "endpoint": "/api/applications", "purpose": "Apply for a job"},
-            {"method": "GET", "endpoint": "/api/applications", "purpose": "Track applications"}
-        ],
-        "architecture": [
-            "React provides job seeker and recruiter dashboards",
-            "FastAPI manages recruitment operations",
-            "PostgreSQL stores jobs and applications",
-            "File storage manages uploaded resumes"
-        ],
-        "development_roadmap": [
-            "Phase 1: Design user dashboards",
-            "Phase 2: Implement authentication",
-            "Phase 3: Develop job posting and search",
-            "Phase 4: Add applications and resume uploads",
-            "Phase 5: Test and deploy the portal"
-        ]
-    },
-
-    "food": {
-        "project_name": "Online Food Delivery System",
-        "functional_requirements": [
-            "Customer registration and login",
-            "Restaurant registration",
-            "Restaurant and menu browsing",
-            "Food search and filtering",
-            "Shopping cart management",
-            "Order placement",
-            "Payment management",
-            "Order status tracking"
-        ],
-        "non_functional_requirements": [
-            "Secure payment processing",
-            "Responsive interface",
-            "Fast menu loading",
-            "Reliable order management",
-            "Scalable architecture"
-        ],
-        "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API",
-            "payments": "Payment Gateway"
-        },
-        "database_schema": [
-            {"table": "customers", "fields": ["id", "name", "email", "phone"]},
-            {"table": "restaurants", "fields": ["id", "name", "address"]},
-            {"table": "menu_items", "fields": ["id", "restaurant_id", "name", "price"]},
-            {"table": "orders", "fields": ["id", "customer_id", "total", "status"]},
-            {"table": "order_items", "fields": ["id", "order_id", "menu_item_id", "quantity"]},
-            {"table": "payments", "fields": ["id", "order_id", "amount", "status"]}
-        ],
-        "api_specifications": [
-            {"method": "GET", "endpoint": "/api/restaurants", "purpose": "View restaurants"},
-            {"method": "GET", "endpoint": "/api/menu/{id}", "purpose": "View a restaurant menu"},
-            {"method": "POST", "endpoint": "/api/orders", "purpose": "Place an order"},
-            {"method": "GET", "endpoint": "/api/orders/{id}", "purpose": "Track an order"},
-            {"method": "POST", "endpoint": "/api/payments", "purpose": "Process a payment"}
-        ],
-        "architecture": [
-            "React provides customer and restaurant interfaces",
-            "FastAPI manages menus and orders",
-            "PostgreSQL stores restaurant and order data",
-            "Payment gateway handles transactions"
-        ],
-        "development_roadmap": [
-            "Phase 1: Design customer and restaurant dashboards",
-            "Phase 2: Develop restaurant and menu management",
-            "Phase 3: Build cart and order functionality",
-            "Phase 4: Integrate payment processing",
-            "Phase 5: Test and deploy the application"
-        ]
-    },
-
-    "library": {
-        "project_name": "Library Management System",
-        "functional_requirements": [
-            "Member registration and login",
-            "Book catalogue management",
-            "Book search and filtering",
-            "Book issue and return management",
-            "Book reservation",
-            "Due date tracking",
-            "Fine calculation records",
-            "Admin dashboard"
-        ],
-        "non_functional_requirements": [
-            "Accurate book records",
-            "Secure member information",
-            "Fast catalogue search",
-            "Responsive interface",
-            "Reliable database"
-        ],
-        "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API"
-        },
-        "database_schema": [
-            {"table": "members", "fields": ["id", "name", "email"]},
-            {"table": "books", "fields": ["id", "title", "author", "isbn", "available_copies"]},
-            {"table": "book_issues", "fields": ["id", "member_id", "book_id", "issue_date", "due_date"]},
-            {"table": "reservations", "fields": ["id", "member_id", "book_id", "status"]},
-            {"table": "fines", "fields": ["id", "member_id", "amount", "status"]}
-        ],
-        "api_specifications": [
-            {"method": "GET", "endpoint": "/api/books", "purpose": "Search books"},
-            {"method": "POST", "endpoint": "/api/books", "purpose": "Add a book"},
-            {"method": "POST", "endpoint": "/api/issues", "purpose": "Issue a book"},
-            {"method": "POST", "endpoint": "/api/returns", "purpose": "Return a book"},
-            {"method": "GET", "endpoint": "/api/members/{id}/history", "purpose": "View borrowing history"}
-        ],
-        "architecture": [
-            "React provides member and librarian interfaces",
-            "FastAPI handles library operations",
-            "PostgreSQL stores books and borrowing records"
-        ],
-        "development_roadmap": [
-            "Phase 1: Design library dashboards",
-            "Phase 2: Create member and book management",
-            "Phase 3: Implement issue and return workflows",
-            "Phase 4: Add reservations and fine records",
-            "Phase 5: Test and deploy the system"
-        ]
-    },
-
-    "social": {
-        "project_name": "Social Media Platform",
-        "functional_requirements": [
-            "User registration and login",
-            "User profile management",
-            "Create and edit posts",
-            "Like and comment on posts",
-            "Follow and unfollow users",
-            "News feed",
-            "Notifications",
-            "Post search"
-        ],
-        "non_functional_requirements": [
-            "Secure user authentication",
-            "User privacy controls",
-            "Responsive interface",
-            "Scalable architecture",
-            "Reliable content delivery"
-        ],
-        "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API",
-            "media_storage": "Cloud File Storage"
-        },
-        "database_schema": [
-            {"table": "users", "fields": ["id", "name", "email", "password"]},
-            {"table": "posts", "fields": ["id", "user_id", "content", "created_at"]},
-            {"table": "comments", "fields": ["id", "post_id", "user_id", "content"]},
-            {"table": "likes", "fields": ["id", "post_id", "user_id"]},
-            {"table": "followers", "fields": ["id", "follower_id", "following_id"]},
-            {"table": "notifications", "fields": ["id", "user_id", "message", "is_read"]}
-        ],
-        "api_specifications": [
-            {"method": "POST", "endpoint": "/api/register", "purpose": "Register a user"},
-            {"method": "POST", "endpoint": "/api/posts", "purpose": "Create a post"},
-            {"method": "GET", "endpoint": "/api/feed", "purpose": "View the news feed"},
-            {"method": "POST", "endpoint": "/api/likes", "purpose": "Like a post"},
-            {"method": "POST", "endpoint": "/api/comments", "purpose": "Comment on a post"},
-            {"method": "POST", "endpoint": "/api/follow", "purpose": "Follow a user"}
-        ],
-        "architecture": [
-            "React provides the social media interface",
-            "FastAPI manages posts and user interactions",
-            "PostgreSQL stores users and social relationships",
-            "Cloud storage manages uploaded media"
-        ],
-        "development_roadmap": [
-            "Phase 1: Design user profiles and feed",
-            "Phase 2: Implement registration and login",
-            "Phase 3: Build posts, likes and comments",
-            "Phase 4: Add following and notifications",
-            "Phase 5: Test and deploy the platform"
-        ]
-    }
+STOP_WORDS = {
+    "the", "and", "for", "with", "that", "this", "from",
+    "into", "their", "they", "them", "which", "where",
+    "when", "what", "how", "who", "will", "would",
+    "should", "could", "can", "may", "might", "must",
+    "have", "has", "had", "are", "was", "were", "been",
+    "being", "using", "used", "use", "build", "create",
+    "develop", "design", "make", "want", "need", "application",
+    "system", "software", "platform", "project", "app",
+    "user", "users", "based", "also", "provide", "provides",
+    "allow", "allows", "enable", "enables", "include",
+    "includes", "such", "like", "through", "its", "our",
+    "your", "all", "any", "each", "more", "about",
+    "manage", "management"
 }
 
 
-def create_general_blueprint(idea):
+def clean_name(word):
+    word = re.sub(r"[^a-zA-Z0-9]", "", word)
+    return word[:1].upper() + word[1:].lower() if word else ""
+
+
+def extract_concepts(idea):
+    words = re.findall(r"\b[a-zA-Z][a-zA-Z0-9-]{2,}\b", idea.lower())
+    concepts = []
+
+    for word in words:
+        if word not in STOP_WORDS and word not in concepts:
+            concepts.append(word)
+
+    return concepts[:12]
+
+
+def extract_actions(idea):
+    patterns = {
+        "register": ["register", "registration", "sign up"],
+        "login": ["login", "log in", "sign in", "authenticate"],
+        "search": ["search", "find", "filter"],
+        "create": ["create", "add", "submit", "upload"],
+        "manage": ["manage", "update", "edit", "maintain"],
+        "track": ["track", "monitor", "follow"],
+        "analyze": ["analyze", "analyse", "calculate", "predict"],
+        "notify": ["notify", "notification", "alert", "remind"],
+        "report": ["report", "dashboard", "analytics"],
+        "payment": ["payment", "pay", "billing", "transaction"],
+        "approve": ["approve", "verify", "validate"],
+        "recommend": ["recommend", "suggest", "personalize"],
+        "communicate": ["message", "chat", "communicate", "contact"],
+        "book": ["book", "booking", "schedule", "reserve"],
+        "delete": ["delete", "remove", "cancel"],
+        "generate": ["generate", "produce", "export"]
+    }
+
+    text = idea.lower()
+    found = []
+
+    for action, keywords in patterns.items():
+        if any(keyword in text for keyword in keywords):
+            found.append(action)
+
+    return found or ["create", "manage", "search", "track"]
+
+
+def make_project_name(idea):
+    words = re.findall(r"\b[a-zA-Z0-9]+\b", idea)
+
+    ignored = {
+        "develop", "create", "build", "design", "make",
+        "an", "a", "the", "for", "with", "using"
+    }
+
+    useful = [
+        word.capitalize()
+        for word in words
+        if word.lower() not in ignored
+    ]
+
+    return " ".join(useful[:5]) or "Custom Software Project"
+
+
+def generate_functional_requirements(concepts, actions):
+    requirements = [
+        "The system shall provide an interface appropriate for its intended users.",
+        "The system shall allow authorized users to access relevant application features.",
+        "The system shall store and retrieve application information.",
+        "The system shall validate user input before processing.",
+        "The system shall display clear success and error messages."
+    ]
+
+    action_requirements = {
+        "register": "The system shall support user registration and account creation.",
+        "login": "The system shall provide user authentication and login.",
+        "search": "The system shall provide search and filtering capabilities.",
+        "create": "The system shall allow users to create and submit relevant records.",
+        "manage": "The system shall support viewing, editing and managing records.",
+        "track": "The system shall provide tracking and status monitoring.",
+        "analyze": "The system shall analyze available information and present useful results.",
+        "notify": "The system shall generate relevant notifications and alerts.",
+        "report": "The system shall provide dashboards and reports.",
+        "payment": "The system shall support payment and transaction management.",
+        "approve": "The system shall support verification and approval workflows.",
+        "recommend": "The system shall provide relevant recommendations.",
+        "communicate": "The system shall support communication between relevant users.",
+        "book": "The system shall support booking and scheduling.",
+        "delete": "The system shall allow authorized removal or cancellation of records.",
+        "generate": "The system shall generate and export requested information."
+    }
+
+    for action in actions:
+        if action in action_requirements:
+            requirements.append(action_requirements[action])
+
+    if concepts:
+        requirements.append(
+            "The system shall provide features related to: "
+            + ", ".join(concepts[:8]) + "."
+        )
+
+    return list(dict.fromkeys(requirements))
+
+
+def generate_non_functional_requirements():
+    return [
+        {"category": "Security", "requirement": "Protect application data and prevent unauthorized access."},
+        {"category": "Performance", "requirement": "Process requests efficiently and provide timely responses."},
+        {"category": "Scalability", "requirement": "Support increasing users and data volumes."},
+        {"category": "Reliability", "requirement": "Handle errors gracefully and maintain data consistency."},
+        {"category": "Usability", "requirement": "Provide a simple, accessible and responsive interface."},
+        {"category": "Maintainability", "requirement": "Use modular components and organized code."},
+        {"category": "Compatibility", "requirement": "Support commonly used modern browsers and devices."}
+    ]
+
+
+def generate_database_schema(concepts):
+    tables = [
+        {
+            "name": "Users",
+            "description": "Stores application user accounts.",
+            "fields": [
+                {"name": "user_id", "type": "INTEGER", "key": "PRIMARY KEY"},
+                {"name": "name", "type": "VARCHAR(100)", "key": ""},
+                {"name": "email", "type": "VARCHAR(150)", "key": "UNIQUE"},
+                {"name": "password_hash", "type": "VARCHAR(255)", "key": ""},
+                {"name": "created_at", "type": "DATETIME", "key": ""}
+            ]
+        },
+        {
+            "name": "Projects",
+            "description": "Stores main application records.",
+            "fields": [
+                {"name": "project_id", "type": "INTEGER", "key": "PRIMARY KEY"},
+                {"name": "title", "type": "VARCHAR(200)", "key": ""},
+                {"name": "description", "type": "TEXT", "key": ""},
+                {"name": "status", "type": "VARCHAR(50)", "key": ""},
+                {"name": "created_by", "type": "INTEGER", "key": "FOREIGN KEY"},
+                {"name": "created_at", "type": "DATETIME", "key": ""}
+            ]
+        },
+        {
+            "name": "ActivityLogs",
+            "description": "Stores important application activities.",
+            "fields": [
+                {"name": "log_id", "type": "INTEGER", "key": "PRIMARY KEY"},
+                {"name": "user_id", "type": "INTEGER", "key": "FOREIGN KEY"},
+                {"name": "activity", "type": "TEXT", "key": ""},
+                {"name": "created_at", "type": "DATETIME", "key": ""}
+            ]
+        }
+    ]
+
+    for concept in concepts[:4]:
+        table_name = clean_name(concept)
+
+        if table_name.lower() in ["users", "projects", "activitylogs"]:
+            continue
+
+        tables.append({
+            "name": table_name,
+            "description": "Stores information related to " + concept + ".",
+            "fields": [
+                {"name": "id", "type": "INTEGER", "key": "PRIMARY KEY"},
+                {"name": "name", "type": "VARCHAR(150)", "key": ""},
+                {"name": "description", "type": "TEXT", "key": ""},
+                {"name": "status", "type": "VARCHAR(50)", "key": ""},
+                {"name": "created_at", "type": "DATETIME", "key": ""}
+            ]
+        })
+
+    return tables
+
+
+def generate_api_specifications(actions):
+    endpoints = [
+        {"method": "GET", "endpoint": "/api/health", "purpose": "Check application availability."},
+        {"method": "GET", "endpoint": "/api/users", "purpose": "Retrieve authorized user information."},
+        {"method": "POST", "endpoint": "/api/users", "purpose": "Create a user account."}
+    ]
+
+    action_endpoints = {
+        "register": ("POST", "/api/register", "Register a new user."),
+        "login": ("POST", "/api/login", "Authenticate a user."),
+        "search": ("GET", "/api/search", "Search application records."),
+        "create": ("POST", "/api/records", "Create a new application record."),
+        "manage": ("PUT", "/api/records/{id}", "Update an existing record."),
+        "track": ("GET", "/api/tracking/{id}", "Retrieve tracking information."),
+        "analyze": ("POST", "/api/analyze", "Analyze available information."),
+        "notify": ("GET", "/api/notifications", "Retrieve notifications."),
+        "report": ("GET", "/api/reports", "Generate application reports."),
+        "payment": ("POST", "/api/payments", "Process a payment request."),
+        "approve": ("PUT", "/api/approvals/{id}", "Update approval status."),
+        "recommend": ("GET", "/api/recommendations", "Retrieve recommendations."),
+        "communicate": ("POST", "/api/messages", "Send a communication message."),
+        "book": ("POST", "/api/bookings", "Create a booking."),
+        "delete": ("DELETE", "/api/records/{id}", "Delete or cancel a record."),
+        "generate": ("POST", "/api/generate", "Generate requested information.")
+    }
+
+    for action in actions:
+        if action in action_endpoints:
+            method, endpoint, purpose = action_endpoints[action]
+            endpoints.append({
+                "method": method,
+                "endpoint": endpoint,
+                "purpose": purpose
+            })
+
+    return endpoints
+
+
+def generate_architecture():
+    return [
+        {
+            "layer": "Presentation Layer",
+            "description": "Provides the user interface and accepts user input."
+        },
+        {
+            "layer": "Application Layer",
+            "description": "Processes requests and implements application operations."
+        },
+        {
+            "layer": "Data Layer",
+            "description": "Stores and retrieves application information."
+        },
+        {
+            "layer": "Integration Layer",
+            "description": "Connects external services and APIs when required."
+        }
+    ]
+
+
+def generate_roadmap():
+    return [
+        {
+            "phase": "Phase 1: Requirement Analysis",
+            "tasks": [
+                "Understand the project objective and scope.",
+                "Identify intended users and their needs.",
+                "Finalize functional and non-functional requirements."
+            ]
+        },
+        {
+            "phase": "Phase 2: System Design",
+            "tasks": [
+                "Design the database and relationships.",
+                "Define API endpoints and data structures.",
+                "Prepare the system architecture and UI design."
+            ]
+        },
+        {
+            "phase": "Phase 3: Frontend Development",
+            "tasks": [
+                "Create application pages and reusable components.",
+                "Implement user interactions and form validation.",
+                "Connect the frontend to backend APIs."
+            ]
+        },
+        {
+            "phase": "Phase 4: Backend Development",
+            "tasks": [
+                "Implement project-specific application logic.",
+                "Develop and test API endpoints.",
+                "Connect the database and implement access controls."
+            ]
+        },
+        {
+            "phase": "Phase 5: Testing",
+            "tasks": [
+                "Perform functional and integration testing.",
+                "Validate API responses and database operations.",
+                "Check security, performance and error handling."
+            ]
+        },
+        {
+            "phase": "Phase 6: Deployment and Maintenance",
+            "tasks": [
+                "Prepare the production environment.",
+                "Deploy the frontend and backend.",
+                "Monitor performance, fix issues and maintain the application."
+            ]
+        }
+    ]
+
+
+def generate_completeness(blueprint):
+    sections = [
+        ("Project Overview", bool(blueprint["project_name"] and blueprint["original_idea"])),
+        ("Functional Requirements", bool(blueprint["functional_requirements"])),
+        ("Non-Functional Requirements", bool(blueprint["non_functional_requirements"])),
+        ("Technology Stack", bool(blueprint["technology_stack"])),
+        ("Database Schema", bool(blueprint["database_schema"])),
+        ("API Specifications", bool(blueprint["api_specifications"])),
+        ("System Architecture", bool(blueprint["architecture"])),
+        ("Development Roadmap", bool(blueprint["roadmap"]))
+    ]
+
+    completed = sum(1 for _, present in sections if present)
+
     return {
-        "project_name": "Custom Software Application",
-        "functional_requirements": [
-            "User registration and login",
-            "User profile management",
-            "Core application functionality",
-            "Data creation and management",
-            "Search and filtering",
-            "Dashboard and reports"
+        "completed_sections": completed,
+        "total_sections": len(sections),
+        "percentage": round(completed / len(sections) * 100),
+        "status": "All required sections are populated." if completed == len(sections)
+                  else "Some sections need additional information.",
+        "sections": [
+            {"name": name, "status": "Complete" if present else "Missing"}
+            for name, present in sections
         ],
-        "non_functional_requirements": [
-            "Security and data protection",
-            "Responsive user interface",
-            "Good application performance",
-            "Scalability",
-            "Maintainability"
-        ],
+        "note": "This is a basic presence check, not a validation of technical correctness."
+    }
+
+
+def generate_blueprint(idea):
+    concepts = extract_concepts(idea)
+    actions = extract_actions(idea)
+
+    roadmap = generate_roadmap()
+    architecture = generate_architecture()
+
+    blueprint = {
+        "project_name": make_project_name(idea),
+        "original_idea": idea,
+
+        "functional_requirements": generate_functional_requirements(
+            concepts, actions
+        ),
+
+        "non_functional_requirements": generate_non_functional_requirements(),
+
         "technology_stack": {
-            "frontend": "React.js",
-            "backend": "Python FastAPI",
-            "database": "PostgreSQL",
-            "api": "REST API"
+            "frontend": "React.js, HTML, CSS and JavaScript",
+            "backend": "Python with FastAPI",
+            "database": "PostgreSQL or SQLite depending on project scale",
+            "api": "REST API",
+            "tools": "Visual Studio Code and Git"
         },
-        "database_schema": [
-            {"table": "users", "fields": ["id", "name", "email", "password"]},
-            {"table": "records", "fields": ["id", "user_id", "title", "description", "created_at"]}
-        ],
-        "api_specifications": [
-            {"method": "POST", "endpoint": "/api/register", "purpose": "Register a user"},
-            {"method": "POST", "endpoint": "/api/login", "purpose": "Authenticate a user"},
-            {"method": "GET", "endpoint": "/api/records", "purpose": "Retrieve application records"},
-            {"method": "POST", "endpoint": "/api/records", "purpose": "Create a record"}
-        ],
-        "architecture": [
-            "React handles the user interface",
-            "FastAPI handles application logic",
-            "PostgreSQL stores application data",
-            "REST APIs connect frontend and backend"
-        ],
-        "development_roadmap": [
-            "Phase 1: Gather requirements and design the interface",
-            "Phase 2: Develop backend APIs",
-            "Phase 3: Create the database",
-            "Phase 4: Integrate frontend and backend",
-            "Phase 5: Test and deploy the application"
-        ]
+
+        "database_schema": generate_database_schema(concepts),
+
+        "api_specifications": generate_api_specifications(actions),
+
+        "architecture": architecture,
+
+        # Both names are returned for frontend compatibility.
+        "roadmap": roadmap,
+        "development_roadmap": roadmap,
+
+        "detected_category": "Universal software project",
+        "generation_type": "Universal rule-based generation",
+        "ai_generated": False,
+        "extracted_concepts": concepts,
+        "detected_actions": actions
     }
 
+    blueprint["blueprint_completeness"] = generate_completeness(blueprint)
 
-KEYWORDS = {
-    "shopping": {
-        "shopping", "ecommerce", "commerce", "cart", "products",
-        "orders", "store", "buy", "purchase"
-    },
-    "learning": {
-        "learning", "education", "courses", "students", "lessons",
-        "teacher", "teaching", "assessment", "classroom"
-    },
-    "hospital": {
-        "hospital", "patient", "doctor", "medical", "clinic",
-        "appointment", "prescription"
-    },
-    "job": {
-        "job", "jobs", "recruitment", "recruiter", "resume",
-        "candidate", "vacancy", "career"
-    },
-    "food": {
-        "food", "delivery", "restaurant", "menu", "meal",
-        "cooking", "dish"
-    },
-    "library": {
-        "library", "books", "book", "librarian", "borrow",
-        "borrowing", "catalogue"
-    },
-    "social": {
-        "social", "media", "posts", "followers", "comments",
-        "newsfeed", "community"
-    }
-}
+    return blueprint
 
 
 @app.get("/")
 def home():
     return {
-        "message": "Welcome to Spec2System AI Backend",
-        "status": "Running"
+        "message": "Spec2System AI Universal Blueprint API is running",
+        "version": "2.1.0"
     }
 
 
@@ -507,43 +418,19 @@ def health():
 
 
 @app.post("/api/generate-blueprint")
-def generate_blueprint(request: IdeaRequest):
+def create_blueprint(request: BlueprintRequest):
     idea = request.idea.strip()
 
     if len(idea) < 10:
         raise HTTPException(
             status_code=400,
-            detail="Please enter at least 10 characters."
+            detail="Please enter a more detailed software idea."
         )
 
-    if len(idea) > 5000:
+    try:
+        return generate_blueprint(idea)
+    except Exception as error:
         raise HTTPException(
-            status_code=400,
-            detail="Idea must not exceed 5000 characters."
+            status_code=500,
+            detail="Blueprint generation failed: " + str(error)
         )
-
-    words = set(
-        idea.lower()
-        .replace("-", " ")
-        .replace("/", " ")
-        .split()
-    )
-
-    selected_category = "general"
-
-    for category, keywords in KEYWORDS.items():
-        if words.intersection(keywords):
-            selected_category = category
-            break
-
-    if selected_category == "general":
-        blueprint = create_general_blueprint(idea)
-    else:
-        blueprint = PROJECT_TEMPLATES[selected_category].copy()
-
-    blueprint["original_idea"] = idea
-    blueprint["generation_type"] = "Rule-based prototype"
-    blueprint["detected_category"] = selected_category
-    blueprint["ai_generated"] = False
-
-    return blueprint
