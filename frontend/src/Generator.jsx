@@ -1,0 +1,507 @@
+
+import { useState } from "react";
+import "./Generator.css";
+
+function Generator() {
+  const [idea, setIdea] = useState("");
+  const [blueprint, setBlueprint] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [activePage, setActivePage] = useState("overview");
+
+  const [history, setHistory] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("spec2system_history") || "[]");
+    } catch {
+      return [];
+    }
+  });
+
+  const saveHistory = (projects) => {
+    setHistory(projects);
+    localStorage.setItem("spec2system_history", JSON.stringify(projects));
+  };
+
+  const handleGenerate = async () => {
+    if (idea.trim().length < 10) {
+      setError("Please enter at least 10 characters.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setBlueprint(null);
+
+    try {
+      const response = await fetch(
+        "http://127.0.0.1:8000/api/generate-blueprint",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idea })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Blueprint generation failed.");
+      }
+
+      setBlueprint(data);
+
+      const project = {
+        id: Date.now(),
+        name: data.project_name || "Untitled Project",
+        category: data.detected_category || "General",
+        idea,
+        date: new Date().toLocaleString(),
+        blueprint: data
+      };
+
+      saveHistory([project, ...history]);
+    } catch (err) {
+      setError(
+        err.message.includes("Failed to fetch")
+          ? "Cannot connect to backend. Please start FastAPI."
+          : err.message
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openProject = (project) => {
+    setIdea(project.idea);
+    setBlueprint(project.blueprint);
+    setError("");
+    setActivePage("generate");
+  };
+
+  const deleteProject = (id) => {
+    saveHistory(history.filter((project) => project.id !== id));
+  };
+
+  const renderList = (items) => {
+    if (!Array.isArray(items) || items.length === 0) {
+      return <p>No information available.</p>;
+    }
+
+    return (
+      <ul>
+        {items.map((item, index) => (
+          <li key={index}>
+            {typeof item === "object" && item !== null
+              ? Object.entries(item)
+                  .map(([key, value]) =>
+                    `${key.replaceAll("_", " ")}: ${
+                      Array.isArray(value) ? value.join(", ") : value
+                    }`
+                  )
+                  .join(" | ")
+              : item}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  const renderDatabase = (schema) => {
+    if (!schema) return <p>No database schema available.</p>;
+
+    const tables = Array.isArray(schema)
+      ? schema
+      : Object.entries(schema).map(([name, value]) => ({
+          table: name,
+          fields: value
+        }));
+
+    return (
+      <div className="schema-grid">
+        {tables.map((table, index) => {
+          const name =
+            table.table || table.table_name || table.name || `Table ${index + 1}`;
+
+          const fields = table.fields || table.columns || [];
+
+          return (
+            <div className="schema-table" key={index}>
+              <div className="schema-table-heading">
+                <span className="schema-table-icon">▦</span>
+                <h3>{name}</h3>
+              </div>
+
+              {Array.isArray(fields) ? (
+                <div className="schema-fields">
+                  {fields.map((field, fieldIndex) => {
+                    const fieldName =
+                      typeof field === "object" && field !== null
+                        ? field.name || field.field || field.column || "Field"
+                        : field;
+
+                    const fieldType =
+                      typeof field === "object" && field !== null
+                        ? field.type || field.data_type || "Field"
+                        : "Field";
+
+                    return (
+                      <div className="schema-field" key={fieldIndex}>
+                        <span>{fieldName}</span>
+                        <small>{fieldType}</small>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p>{String(fields)}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderAPIs = (apis) => {
+    if (!Array.isArray(apis) || apis.length === 0) {
+      return <p>No API specifications available.</p>;
+    }
+
+    return (
+      <div className="api-list">
+        {apis.map((api, index) => {
+          if (typeof api === "string") {
+            return (
+              <div className="api-item" key={index}>
+                <span className="api-method">API</span>
+                <p>{api}</p>
+              </div>
+            );
+          }
+
+          const method = api.method || api.http_method || "API";
+          const endpoint =
+            api.endpoint || api.path || api.url || api.route || `Endpoint ${index + 1}`;
+
+          return (
+            <div className="api-item" key={index}>
+              <div className="api-heading">
+                <span className={`api-method method-${String(method).toLowerCase()}`}>
+                  {method}
+                </span>
+                <strong>{endpoint}</strong>
+              </div>
+
+              {api.description && <p>{api.description}</p>}
+
+              {Object.entries(api)
+                .filter(([key]) =>
+                  ![
+                    "method",
+                    "http_method",
+                    "endpoint",
+                    "path",
+                    "url",
+                    "route",
+                    "description"
+                  ].includes(key)
+                )
+                .map(([key, value]) => (
+                  <div className="api-detail" key={key}>
+                    <strong>{key.replaceAll("_", " ")}</strong>
+                    <span>
+                      {typeof value === "object"
+                        ? JSON.stringify(value)
+                        : String(value)}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderTechnology = (stack) => (
+    <div className="technology-grid">
+      {Object.entries(stack || {}).map(([key, value]) => (
+        <div className="technology-item" key={key}>
+          <span>{key.replaceAll("_", " ")}</span>
+          <strong>
+            {typeof value === "object" ? JSON.stringify(value) : String(value)}
+          </strong>
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderBlueprint = () => {
+    if (!blueprint) return null;
+
+    return (
+      <section className="blueprint-results">
+        <div className="blueprint-heading">
+          <p className="generator-tag">GENERATED DEVELOPMENT PLAN</p>
+          <h1>{blueprint.project_name}</h1>
+          <h2>{blueprint.detected_category} Application</h2>
+          <p>{blueprint.original_idea}</p>
+          <button
+            className="download-pdf-button"
+            onClick={() => window.print()}
+          >
+            Download Blueprint as PDF
+          </button>
+        </div>
+
+        <div className="result-card">
+          <h2>01. Functional Requirements</h2>
+          {renderList(blueprint.functional_requirements)}
+        </div>
+
+        <div className="result-card">
+          <h2>02. Non-Functional Requirements</h2>
+          {renderList(blueprint.non_functional_requirements)}
+        </div>
+
+        <div className="result-card">
+          <h2>03. Technology Stack</h2>
+          {renderTechnology(blueprint.technology_stack)}
+        </div>
+
+        <div className="result-card">
+          <h2>04. Database Schema</h2>
+          {renderDatabase(blueprint.database_schema)}
+        </div>
+
+        <div className="result-card">
+          <h2>05. API Specifications</h2>
+          {renderAPIs(blueprint.api_specifications)}
+        </div>
+
+        <div className="result-card">
+          <h2>06. System Architecture</h2>
+          {typeof blueprint.architecture === "object"
+            ? renderList(
+                Array.isArray(blueprint.architecture)
+                  ? blueprint.architecture
+                  : Object.entries(blueprint.architecture || {}).map(
+                      ([key, value]) => `${key}: ${value}`
+                    )
+              )
+            : <p>{blueprint.architecture}</p>}
+        </div>
+
+        <div className="result-card">
+          <h2>07. Development Roadmap</h2>
+          {renderList(blueprint.roadmap)}
+        </div>
+
+        <div className="result-card validation-card">
+          <h2>08. Blueprint Completeness</h2>
+          <p>
+            {blueprint.functional_requirements &&
+            blueprint.non_functional_requirements &&
+            blueprint.database_schema &&
+            blueprint.api_specifications
+              ? "Required blueprint sections are present."
+              : "Some blueprint sections may be incomplete."}
+          </p>
+          <p>Basic completeness check only.</p>
+        </div>
+      </section>
+    );
+  };
+
+  const renderOverview = () => (
+    <>
+      <div className="dashboard-welcome">
+        <p className="generator-tag">WORKSPACE OVERVIEW</p>
+        <h1>Welcome to your Dashboard</h1>
+        <p>Turn your software ideas into structured development blueprints.</p>
+      </div>
+
+      <div className="dashboard-stats">
+        <div className="stat-card">
+          <span className="stat-icon">📁</span>
+          <div><h2>{history.length}</h2><p>Total Projects</p></div>
+        </div>
+        <div className="stat-card">
+          <span className="stat-icon">📋</span>
+          <div><h2>{history.length}</h2><p>Blueprints Created</p></div>
+        </div>
+        <div className="stat-card">
+          <span className="stat-icon">⚙️</span>
+          <div><h2>8</h2><p>Blueprint Sections</p></div>
+        </div>
+      </div>
+
+      <div className="dashboard-create-card">
+        <div>
+          <p className="generator-tag">START A NEW PROJECT</p>
+          <h2>What do you want to build?</h2>
+          <p>Generate requirements, database design, APIs, architecture and a roadmap.</p>
+        </div>
+        <button onClick={() => setActivePage("generate")}>
+          + Create Blueprint
+        </button>
+      </div>
+
+      <div className="dashboard-recent">
+        <div className="section-heading">
+          <div>
+            <h2>Recent Projects</h2>
+            <p>Your recently generated blueprints.</p>
+          </div>
+          <button onClick={() => setActivePage("projects")}>View All</button>
+        </div>
+
+        {history.length === 0 ? (
+          <div className="empty-history">
+            <h3>No projects created yet</h3>
+            <p>Your generated projects will appear here.</p>
+          </div>
+        ) : history.slice(0, 4).map((project) => (
+          <div className="history-item" key={project.id}>
+            <div className="history-info">
+              <h3>{project.name}</h3>
+              <p>{project.category}</p>
+              <span>{project.date}</span>
+            </div>
+            <button className="history-open" onClick={() => openProject(project)}>
+              Open
+            </button>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+
+  const renderGenerator = () => (
+    <>
+      <div className="dashboard-welcome">
+        <p className="generator-tag">BLUEPRINT GENERATOR</p>
+        <h1>Create Your Blueprint</h1>
+        <p>Describe your software idea and generate an organized development plan.</p>
+      </div>
+
+      <div className="idea-card">
+        <label htmlFor="software-idea">Describe Your Software Idea</label>
+        <textarea
+          id="software-idea"
+          value={idea}
+          onChange={(event) => setIdea(event.target.value)}
+          placeholder="Describe the application you want to build..."
+          rows={7}
+        />
+        <div className="idea-footer">
+          <span>{idea.length} characters</span>
+          <button onClick={handleGenerate} disabled={loading}>
+            {loading ? "Generating..." : "Generate Blueprint →"}
+          </button>
+        </div>
+        {error && <p className="generator-error">{error}</p>}
+      </div>
+
+      {renderBlueprint()}
+    </>
+  );
+
+  const renderProjects = () => (
+    <>
+      <div className="dashboard-welcome">
+        <p className="generator-tag">YOUR WORKSPACE</p>
+        <h1>My Projects</h1>
+        <p>View and manage your generated blueprints.</p>
+      </div>
+
+      {history.length === 0 ? (
+        <div className="empty-history">
+          <h3>No projects available</h3>
+          <button onClick={() => setActivePage("generate")}>Create Project</button>
+        </div>
+      ) : (
+        <div className="projects-grid">
+          {history.map((project) => (
+            <div className="project-card" key={project.id}>
+              <span className="project-category">{project.category}</span>
+              <h3>{project.name}</h3>
+              <p>{project.idea}</p>
+              <span className="project-date">{project.date}</span>
+              <div className="project-actions">
+                <button className="history-open" onClick={() => openProject(project)}>
+                  Open Blueprint
+                </button>
+                <button className="history-delete" onClick={() => deleteProject(project.id)}>
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <div className="app-dashboard">
+      <aside className="dashboard-sidebar no-print">
+        <div className="sidebar-brand">
+          <div className="brand-symbol">S</div>
+          <div>
+            <h2>Spec2System</h2>
+            <span>AI WORKSPACE</span>
+          </div>
+        </div>
+
+        <p className="sidebar-label">MENU</p>
+        <button
+          className={activePage === "overview" ? "active" : ""}
+          onClick={() => setActivePage("overview")}
+        >
+          ▦ Overview
+        </button>
+        <button
+          className={activePage === "generate" ? "active" : ""}
+          onClick={() => setActivePage("generate")}
+        >
+          ✦ Generate Blueprint
+        </button>
+        <button
+          className={activePage === "projects" ? "active" : ""}
+          onClick={() => setActivePage("projects")}
+        >
+          ▤ My Projects
+        </button>
+
+        <div className="sidebar-bottom">
+          <p className="sidebar-label">WORKSPACE</p>
+          <div className="sidebar-note">
+            <span>✦</span>
+            <p>Plan smarter. Build better.</p>
+          </div>
+        </div>
+      </aside>
+
+      <div className="dashboard-main">
+        <header className="dashboard-topbar no-print">
+          <div>
+            Workspace <strong>/ {activePage === "overview" ? "Overview" : activePage === "generate" ? "Generate Blueprint" : "My Projects"}</strong>
+          </div>
+          <div className="topbar-status">
+            <span className="status-dot"></span>
+            Prototype Workspace
+          </div>
+        </header>
+
+        <main className="dashboard-content">
+          {activePage === "overview" && renderOverview()}
+          {activePage === "generate" && renderGenerator()}
+          {activePage === "projects" && renderProjects()}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default Generator;
