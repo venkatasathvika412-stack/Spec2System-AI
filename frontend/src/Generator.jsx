@@ -2,6 +2,8 @@
 import { useState } from "react";
 import "./Generator.css";
 
+const API_URL = "https://spec2system-ai.onrender.com/api/generate-blueprint";
+
 function Generator() {
   const [idea, setIdea] = useState("");
   const [blueprint, setBlueprint] = useState(null);
@@ -33,14 +35,11 @@ function Generator() {
     setBlueprint(null);
 
     try {
-      const response = await fetch(
-        "http://127.0.0.1:8000/api/generate-blueprint",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idea: idea.trim() })
-        }
-      );
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idea: idea.trim() })
+      });
 
       const data = await response.json();
 
@@ -63,7 +62,7 @@ function Generator() {
     } catch (err) {
       setError(
         err.message.includes("Failed to fetch")
-          ? "Cannot connect to backend. Please start FastAPI."
+          ? "Could not connect to the deployed backend. Please check the backend service and try again."
           : err.message
       );
     } finally {
