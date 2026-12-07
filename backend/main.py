@@ -14,7 +14,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
+        "https://spec2-system-ai.vercel.app"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -388,7 +389,6 @@ def generate_blueprint(idea):
 
         "architecture": architecture,
 
-        # Both names are returned for frontend compatibility.
         "roadmap": roadmap,
         "development_roadmap": roadmap,
 
