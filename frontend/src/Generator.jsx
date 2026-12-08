@@ -10,6 +10,8 @@ function Generator() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [activePage, setActivePage] = useState("overview");
+  const [testResults, setTestResults] = useState(null);
+  const [testing, setTesting] = useState(false);
 
   const [history, setHistory] = useState(() => {
     try {
@@ -33,6 +35,7 @@ function Generator() {
     setLoading(true);
     setError("");
     setBlueprint(null);
+    setTestResults(null);
 
     try {
       const response = await fetch(API_URL, {
@@ -73,6 +76,7 @@ function Generator() {
   const openProject = (project) => {
     setIdea(project.idea);
     setBlueprint(project.blueprint);
+    setTestResults(null);
     setError("");
     setActivePage("generate");
   };
@@ -343,42 +347,42 @@ function Generator() {
     );
   };
 
-  const getCompleteness = () => {
+  const getCompleteness = (data = blueprint) => {
+    if (!data) return { sections: [], completed: 0, total: 8, percentage: 0 };
+
     const sections = [
       {
         name: "Project Overview",
-        present: isFilled(blueprint.project_name) &&
-          isFilled(blueprint.original_idea)
+        present: isFilled(data.project_name) &&
+          isFilled(data.original_idea)
       },
       {
         name: "Functional Requirements",
-        present: isFilled(blueprint.functional_requirements)
+        present: isFilled(data.functional_requirements)
       },
       {
         name: "Non-Functional Requirements",
-        present: isFilled(blueprint.non_functional_requirements)
+        present: isFilled(data.non_functional_requirements)
       },
       {
         name: "Technology Stack",
-        present: isFilled(blueprint.technology_stack)
+        present: isFilled(data.technology_stack)
       },
       {
         name: "Database Schema",
-        present: isFilled(blueprint.database_schema)
+        present: isFilled(data.database_schema)
       },
       {
         name: "API Specifications",
-        present: isFilled(blueprint.api_specifications)
+        present: isFilled(data.api_specifications)
       },
       {
         name: "System Architecture",
-        present: isFilled(blueprint.architecture)
+        present: isFilled(data.architecture)
       },
       {
         name: "Development Roadmap",
-        present: isFilled(
-          blueprint.roadmap || blueprint.development_roadmap
-        )
+        present: isFilled(data.roadmap || data.development_roadmap)
       }
     ];
 
@@ -437,6 +441,258 @@ function Generator() {
           This score checks whether required sections contain information.
           It does not guarantee technical accuracy or implementation readiness.
         </p>
+      </div>
+    );
+  };
+
+  // TESTING CENTER
+  const runBlueprintTests = () => {
+    const data = blueprint || history[0]?.blueprint;
+
+    if (!data) {
+      setTestResults([]);
+      return;
+    }
+
+    setTesting(true);
+
+    const roadmap = data.roadmap || data.development_roadmap;
+    const database = data.database_schema;
+    const apis = data.api_specifications;
+    const architecture = data.architecture;
+
+    const databaseTables = Array.isArray(database)
+      ? database
+      : database && typeof database === "object"
+        ? Object.values(database)
+        : [];
+
+    const hasDatabaseFields = databaseTables.some((table) => {
+      const fields = table?.fields || table?.columns;
+      return Array.isArray(fields) ? fields.length > 0 : isFilled(fields);
+    });
+
+    const hasApiDetails = Array.isArray(apis) && apis.some((api) => {
+      if (typeof api === "string") return api.trim().length > 0;
+      return Boolean(
+        api &&
+        (api.endpoint || api.path || api.url || api.route) &&
+        (api.method || api.http_method)
+      );
+    });
+
+    const hasRoadmapTasks = Array.isArray(roadmap) && roadmap.some((phase) => {
+      const tasks = phase?.tasks || phase?.activities;
+      return Array.isArray(tasks) && tasks.length > 0;
+    });
+
+    const checks = [
+      {
+        name: "Project Overview",
+        description: "Checks project name and original idea.",
+        passed: isFilled(data.project_name) && isFilled(data.original_idea)
+      },
+      {
+        name: "Functional Requirements",
+        description: "Checks whether functional requirements are provided.",
+        passed: Array.isArray(data.functional_requirements)
+          ? data.functional_requirements.length > 0
+          : isFilled(data.functional_requirements)
+      },
+      {
+        name: "Non-Functional Requirements",
+        description: "Checks whether non-functional requirements are provided.",
+        passed: Array.isArray(data.non_functional_requirements)
+          ? data.non_functional_requirements.length > 0
+          : isFilled(data.non_functional_requirements)
+      },
+      {
+        name: "Technology Stack",
+        description: "Checks whether technology choices are specified.",
+        passed: isFilled(data.technology_stack)
+      },
+      {
+        name: "Database Schema",
+        description: "Checks database tables and their fields.",
+        passed: databaseTables.length > 0 && hasDatabaseFields
+      },
+      {
+        name: "API Specifications",
+        description: "Checks API endpoints and method details.",
+        passed: hasApiDetails
+      },
+      {
+        name: "System Architecture",
+        description: "Checks whether architecture information is provided.",
+        passed: isFilled(architecture)
+      },
+      {
+        name: "Development Roadmap",
+        description: "Checks roadmap phases and development tasks.",
+        passed: Array.isArray(roadmap) &&
+          roadmap.length > 0 &&
+          hasRoadmapTasks
+      }
+    ];
+
+    setTestResults(checks);
+    setTesting(false);
+  };
+
+  const renderTesting = () => {
+    const selectedBlueprint = blueprint || history[0]?.blueprint;
+
+    const passed = testResults
+      ? testResults.filter((test) => test.passed).length
+      : 0;
+
+    const total = testResults?.length || 8;
+    const percentage = testResults
+      ? Math.round((passed / total) * 100)
+      : 0;
+
+    return (
+      <div>
+        <div className="dashboard-welcome">
+          <p className="generator-tag">QUALITY ASSURANCE</p>
+          <h1>Blueprint Testing Center</h1>
+          <p>Validate the structure and completeness of your generated software blueprint.</p>
+        </div>
+
+        <div className="result-card" style={{ marginBottom: 22 }}>
+          <h2>Test Your Blueprint</h2>
+
+          {selectedBlueprint ? (
+            <>
+              <p>
+                Selected project: <strong>{selectedBlueprint.project_name || "Untitled Project"}</strong>
+              </p>
+              <p>
+                Run automated structural checks on your latest generated blueprint.
+              </p>
+              <button
+                onClick={runBlueprintTests}
+                disabled={testing}
+                style={{
+                  padding: "13px 25px",
+                  border: "none",
+                  borderRadius: 8,
+                  background: "#6655df",
+                  color: "#fff",
+                  fontWeight: 600,
+                  cursor: testing ? "wait" : "pointer",
+                  marginTop: 12
+                }}
+              >
+                {testing ? "Running Tests..." : "▶ Run Blueprint Tests"}
+              </button>
+            </>
+          ) : (
+            <>
+              <p>You haven't generated a blueprint yet.</p>
+              <button onClick={() => setActivePage("generate")}>
+                Generate a Blueprint
+              </button>
+            </>
+          )}
+        </div>
+
+        {testResults && (
+          <>
+            <div className="dashboard-stats">
+              <div className="stat-card">
+                <span className="stat-icon">🧪</span>
+                <div><h2>{total}</h2><p>Total Tests</p></div>
+              </div>
+
+              <div className="stat-card">
+                <span className="stat-icon">✅</span>
+                <div><h2>{passed}</h2><p>Tests Passed</p></div>
+              </div>
+
+              <div className="stat-card">
+                <span className="stat-icon">❌</span>
+                <div><h2>{total - passed}</h2><p>Tests Failed</p></div>
+              </div>
+            </div>
+
+            <div className="result-card">
+              <h2>Testing Summary</h2>
+
+              <div style={{
+                fontSize: 38,
+                fontWeight: 800,
+                color: percentage === 100 ? "#16a36a" : "#6655df",
+                margin: "15px 0"
+              }}>
+                {percentage}%
+              </div>
+
+              <div style={{
+                height: 12,
+                background: "#e9eaf0",
+                borderRadius: 20,
+                overflow: "hidden"
+              }}>
+                <div style={{
+                  width: `${percentage}%`,
+                  height: "100%",
+                  background: percentage === 100 ? "#16a36a" : "#6655df",
+                  transition: "width 0.3s"
+                }} />
+              </div>
+
+              <p style={{ marginTop: 14 }}>
+                {passed === total
+                  ? "All structural validation checks passed!"
+                  : "Some checks failed. Review the results below and improve the blueprint."}
+              </p>
+            </div>
+
+            <div className="result-card">
+              <h2>Individual Test Results</h2>
+
+              {testResults.map((test, index) => (
+                <div
+                  key={index}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 15,
+                    padding: "16px 10px",
+                    borderBottom: "1px solid #e9eaf0",
+                    flexWrap: "wrap"
+                  }}
+                >
+                  <div>
+                    <strong>{index + 1}. {test.name}</strong>
+                    <p style={{ margin: "5px 0 0", color: "#777", fontSize: 13 }}>
+                      {test.description}
+                    </p>
+                  </div>
+
+                  <span style={{
+                    color: test.passed ? "#138a59" : "#d64a4a",
+                    fontWeight: 700
+                  }}>
+                    {test.passed ? "✓ PASSED" : "✕ FAILED"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="result-card">
+          <h2>About These Tests</h2>
+          <p>
+            These checks validate the presence and basic structure of blueprint
+            sections. They do not execute application code, connect to a generated
+            database, test live API endpoints, or prove that the proposed design
+            is technically correct.
+          </p>
+        </div>
       </div>
     );
   };
@@ -678,6 +934,16 @@ function Generator() {
           ▤ My Projects
         </button>
 
+        <button
+          className={activePage === "testing" ? "active" : ""}
+          onClick={() => {
+            setTestResults(null);
+            setActivePage("testing");
+          }}
+        >
+          🧪 Testing Center
+        </button>
+
         <div className="sidebar-bottom">
           <p className="sidebar-label">WORKSPACE</p>
           <div className="sidebar-note">
@@ -690,11 +956,15 @@ function Generator() {
       <div className="dashboard-main">
         <header className="dashboard-topbar no-print">
           <div>
-            Workspace <strong>/ {activePage === "overview"
-              ? "Overview"
-              : activePage === "generate"
-                ? "Generate Blueprint"
-                : "My Projects"}</strong>
+            Workspace <strong>/ {
+              activePage === "overview"
+                ? "Overview"
+                : activePage === "generate"
+                  ? "Generate Blueprint"
+                  : activePage === "projects"
+                    ? "My Projects"
+                    : "Testing Center"
+            }</strong>
           </div>
 
           <div className="topbar-status">
@@ -707,6 +977,7 @@ function Generator() {
           {activePage === "overview" && renderOverview()}
           {activePage === "generate" && renderGenerator()}
           {activePage === "projects" && renderProjects()}
+          {activePage === "testing" && renderTesting()}
         </main>
       </div>
     </div>
