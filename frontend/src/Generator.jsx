@@ -770,18 +770,45 @@ function Generator() {
       <div className="dashboard-stats">
         <div className="stat-card">
           <span className="stat-icon">📁</span>
-          <div><h2>{history.length}</h2><p>Total Projects</p></div>
+          <div>
+            <h2>{history.length}</h2>
+            <p>Total Projects</p>
+          </div>
         </div>
 
         <div className="stat-card">
           <span className="stat-icon">📋</span>
-          <div><h2>{history.length}</h2><p>Blueprints Created</p></div>
+          <div>
+            <h2>{history.length}</h2>
+            <p>Blueprints Created</p>
+          </div>
         </div>
 
-        <div className="stat-card">
+        <button
+          type="button"
+          className="stat-card"
+          onClick={() => {
+            if (history.length > 0) {
+              openProject(history[0]);
+            } else {
+              setActivePage("generate");
+            }
+          }}
+          style={{
+            cursor: "pointer",
+            textAlign: "left",
+            font: "inherit",
+            border: "none",
+            width: "100%"
+          }}
+          title="Open your latest blueprint"
+        >
           <span className="stat-icon">⚙️</span>
-          <div><h2>8</h2><p>Blueprint Sections</p></div>
-        </div>
+          <div>
+            <h2>8</h2>
+            <p>Blueprint Sections</p>
+          </div>
+        </button>
       </div>
 
       <div className="dashboard-create-card">
@@ -819,7 +846,10 @@ function Generator() {
               <span>{project.date}</span>
             </div>
 
-            <button className="history-open" onClick={() => openProject(project)}>
+            <button
+              className="history-open"
+              onClick={() => openProject(project)}
+            >
               Open
             </button>
           </div>
@@ -885,11 +915,17 @@ function Generator() {
               <span className="project-date">{project.date}</span>
 
               <div className="project-actions">
-                <button className="history-open" onClick={() => openProject(project)}>
+                <button
+                  className="history-open"
+                  onClick={() => openProject(project)}
+                >
                   Open Blueprint
                 </button>
 
-                <button className="history-delete" onClick={() => deleteProject(project.id)}>
+                <button
+                  className="history-delete"
+                  onClick={() => deleteProject(project.id)}
+                >
                   Delete
                 </button>
               </div>
